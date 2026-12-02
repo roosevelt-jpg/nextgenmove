@@ -5,13 +5,23 @@ import { AdminContentNav } from "@/components/admin/admin-content-nav";
 
 const SECTION_COPY: Record<
   string,
-  { eyebrowKey: string; titleKey: string; subtitleKey: string; fallbackTitle: string }
+  { eyebrowKey: string; titleKey: string; subtitleKey: string; fallbackTitle: string; fallbackSubtitle?: string }
 > = {
   "/admin/content": {
     eyebrowKey: "libraryEyebrow",
     titleKey: "libraryTitle",
     subtitleKey: "librarySubtitle",
-    fallbackTitle: "Content library",
+    fallbackTitle: "Edit website content",
+    fallbackSubtitle:
+      "Update marketing pages, media, and store items. Start with AI Editor or Home.",
+  },
+  "/admin/content/ai-editor": {
+    eyebrowKey: "aiEditorEyebrow",
+    titleKey: "aiEditorTitle",
+    subtitleKey: "aiEditorSubtitle",
+    fallbackTitle: "AI Website Editor",
+    fallbackSubtitle:
+      "Tell the assistant what to change. It updates homepage and marketing copy in Firestore — no code.",
   },
   "/admin/content/videos": {
     eyebrowKey: "videosEyebrow",
@@ -129,13 +139,19 @@ export function AdminContentShell({
   const eyebrow =
     labels[section.eyebrowKey] ||
     labels.eyebrow ||
-    (pathname === "/admin/content" ? "Content" : "Homepage content");
+    (pathname === "/admin/content" || pathname.startsWith("/admin/content/")
+      ? "Edit website"
+      : "Homepage content");
   const title =
     labels[section.titleKey] ||
     labels[section.titleKey.replace(/Title$/, "")] ||
     labels.title ||
     section.fallbackTitle;
-  const subtitle = labels[section.subtitleKey] || labels.subtitle || "";
+  const subtitle =
+    labels[section.subtitleKey] ||
+    labels.subtitle ||
+    section.fallbackSubtitle ||
+    "";
 
   return (
     <div className="mx-auto w-full max-w-[1100px]">
