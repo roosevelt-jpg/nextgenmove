@@ -48,7 +48,7 @@ export async function POST(request: Request) {
       metadata: { revisionId: body.revisionId, fields: result.fields },
     });
 
-    return NextResponse.json({ ok: true, ...result });
+    return NextResponse.json(result);
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: "invalid_request" }, { status: 400 });
