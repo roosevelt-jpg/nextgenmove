@@ -8,6 +8,7 @@ import {
 import { revalidateAdminCollection } from "@/lib/admin/revalidate";
 import { stripUndefined } from "@/lib/stripUndefined";
 import { serializeTimestamp } from "@/lib/firestore-utils";
+import { recordCmsRevision } from "@/lib/cms/revisions";
 import type { GeminiToolDeclaration } from "@/lib/ai/gemini";
 
 /** Marketing CMS surfaces the AI Website Editor may read/write. */
@@ -356,6 +357,7 @@ export async function executeCmsEditorTool(
 
       const ref = adminDb.collection(collection).doc(id);
       const existing = await ref.get();
+      const beforeDoc = (existing.data() ?? {}) as Record<string, unknown>;
       const payload = stripUndefined({
         ...allowed,
         updatedAt: FieldValue.serverTimestamp(),
@@ -376,6 +378,15 @@ export async function executeCmsEditorTool(
           return { result: JSON.stringify({ error: "not_found", collection, id }) };
         }
       } else {
+        await recordCmsRevision({
+          collection,
+          documentId: id,
+          fields: Object.keys(allowed),
+          beforeDoc,
+          afterPatch: allowed,
+          actorUid,
+          source: "ai",
+        });
         await ref.set(payload, { merge: true });
       }
 

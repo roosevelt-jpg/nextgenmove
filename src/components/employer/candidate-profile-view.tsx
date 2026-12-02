@@ -95,6 +95,10 @@ export function CandidateProfileView({ labels }: CandidateProfileViewProps) {
   const [isLoading, setIsLoading] = useState(true);
   const [interviewOpen, setInterviewOpen] = useState(false);
   const [interviewAt, setInterviewAt] = useState("");
+  const [recruitOpen, setRecruitOpen] = useState(false);
+  const [recruitSubject, setRecruitSubject] = useState("");
+  const [recruitBody, setRecruitBody] = useState("");
+  const [pipelineNote, setPipelineNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [scoreNotes, setScoreNotes] = useState("");
   const [recommendation, setRecommendation] = useState<
@@ -296,21 +300,31 @@ export function CandidateProfileView({ labels }: CandidateProfileViewProps) {
                 {labels.unlockPending || "Unlock pending"}
               </span>
             ) : (
-              <>
-                <Button size="sm" disabled={busy} onClick={() => void requestUnlock()}>
-                  {unlockTalentLabel}
-                </Button>
-                {creditsUnlockAvailable && unlockCreditsLabel ? (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={busy}
-                    onClick={() => void requestUnlock("credits")}
-                  >
-                    {unlockCreditsLabel}
-                  </Button>
+              <div className="flex flex-col items-end gap-1">
+                {typeof match.matchScore === "number" ? (
+                  <p className="max-w-[14rem] text-right text-[10px] text-text-muted">
+                    {(
+                      labels.unlockMatchHint ||
+                      "Match quality {score}% before you spend credits to unlock."
+                    ).replace("{score}", String(match.matchScore))}
+                  </p>
                 ) : null}
-              </>
+                <div className="flex flex-wrap justify-end gap-2">
+                  <Button size="sm" disabled={busy} onClick={() => void requestUnlock()}>
+                    {unlockTalentLabel}
+                  </Button>
+                  {creditsUnlockAvailable && unlockCreditsLabel ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => void requestUnlock("credits")}
+                    >
+                      {unlockCreditsLabel}
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
             )
           ) : (
             <span className="rounded-full bg-bg-purple px-3 py-1.5 text-xs font-medium text-text-label">
@@ -329,6 +343,24 @@ export function CandidateProfileView({ labels }: CandidateProfileViewProps) {
             onClick={() => setInterviewOpen(true)}
           >
             {labels.scheduleInterview || "Schedule Interview"}
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy || !unlocked}
+            onClick={() => {
+              setRecruitSubject(
+                labels.recruitSubjectDefault?.trim() ||
+                  "Quick note from Nextgenmove hiring",
+              );
+              setRecruitBody(
+                labels.recruitBodyDefault?.trim() ||
+                  "Hi — we'd like to learn more about your background for a role we're hiring.",
+              );
+              setRecruitOpen(true);
+            }}
+          >
+            {labels.recruitMessageCta || "Message talent"}
           </Button>
           <Button
             size="sm"
@@ -360,6 +392,54 @@ export function CandidateProfileView({ labels }: CandidateProfileViewProps) {
             "Unlock was declined. You may submit a new request."}
         </p>
       ) : null}
+
+      <section className="rounded-radius border border-border bg-surface-1 p-4">
+        <h2 className="font-mono text-[10px] uppercase tracking-[0.14em] text-text-muted">
+          {labels.pipelineNoteTitle || "Pipeline note"}
+        </h2>
+        <p className="mt-1 text-xs text-text-secondary">
+          {labels.pipelineNoteHelp ||
+            "Private hiring notes stay on this match — not shared with talent."}
+        </p>
+        <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+          <Input
+            value={pipelineNote}
+            onChange={(event) => setPipelineNote(event.target.value)}
+            placeholder={
+              labels.pipelineNotePlaceholder || "e.g. Strong English, follow up Friday"
+            }
+          />
+          <Button
+            size="sm"
+            disabled={busy || !pipelineNote.trim()}
+            onClick={() => {
+              void (async () => {
+                setBusy(true);
+                setActionMessage(null);
+                const response = await fetch(
+                  `/api/employer/matches/${matchId}/notes`,
+                  {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ text: pipelineNote.trim() }),
+                  },
+                );
+                setBusy(false);
+                if (!response.ok) {
+                  setActionMessage(
+                    labels.pipelineNoteError || "Could not save note.",
+                  );
+                  return;
+                }
+                setPipelineNote("");
+                setActionMessage(labels.pipelineNoteSaved || "Note saved.");
+              })();
+            }}
+          >
+            {labels.pipelineNoteSave || "Save note"}
+          </Button>
+        </div>
+      </section>
 
       {student.bio ? (
         <section className="rounded-radius border border-border bg-grad-card p-4">
@@ -586,6 +666,77 @@ export function CandidateProfileView({ labels }: CandidateProfileViewProps) {
           ) : null}
         </div>
       ) : null}
+
+      <Modal
+        open={recruitOpen}
+        onClose={() => setRecruitOpen(false)}
+        title={labels.recruitMessageTitle || "Message talent"}
+        footer={
+          <div className="flex gap-2">
+            <Button
+              disabled={busy || !recruitSubject.trim() || !recruitBody.trim()}
+              onClick={() => {
+                void (async () => {
+                  setBusy(true);
+                  setActionMessage(null);
+                  const response = await fetch(
+                    `/api/employer/matches/${matchId}/recruit-message`,
+                    {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        subject: recruitSubject.trim(),
+                        body: recruitBody.trim(),
+                        channel: "email",
+                      }),
+                    },
+                  );
+                  setBusy(false);
+                  if (!response.ok) {
+                    const payload = (await response.json().catch(() => null)) as {
+                      error?: string;
+                    } | null;
+                    setActionMessage(
+                      labels[`recruitError_${payload?.error ?? ""}`] ||
+                        labels.recruitMessageError ||
+                        "Could not send message.",
+                    );
+                    return;
+                  }
+                  setRecruitOpen(false);
+                  setActionMessage(
+                    labels.recruitMessageSent || "Message sent.",
+                  );
+                })();
+              }}
+            >
+              {labels.recruitMessageSend || "Send"}
+            </Button>
+            <Button variant="outline" onClick={() => setRecruitOpen(false)}>
+              {labels.cancel || "Cancel"}
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-3">
+          <Input
+            label={labels.recruitSubjectLabel || "Subject"}
+            value={recruitSubject}
+            onChange={(event) => setRecruitSubject(event.target.value)}
+          />
+          <label className="block space-y-1 text-sm">
+            <span className="text-text-secondary">
+              {labels.recruitBodyLabel || "Message"}
+            </span>
+            <textarea
+              value={recruitBody}
+              onChange={(event) => setRecruitBody(event.target.value)}
+              rows={5}
+              className="w-full rounded-radius border border-border bg-surface-1 px-3 py-2 text-sm text-text-primary"
+            />
+          </label>
+        </div>
+      </Modal>
 
       <Modal
         open={interviewOpen}

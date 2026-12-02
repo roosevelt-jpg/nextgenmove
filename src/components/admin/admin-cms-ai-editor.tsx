@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { AdminContentEditGuide } from "@/components/admin/admin-content-edit-guide";
+import { AdminCmsRevisionsPanel } from "@/components/admin/admin-cms-revisions-panel";
 import { Button } from "@/components/ui";
 import { cn } from "@/lib/utils";
 
@@ -133,6 +134,7 @@ export function AdminCmsAiEditor({
   return (
     <div className="space-y-5">
       <AdminContentEditGuide labels={labels} />
+      <AdminCmsRevisionsPanel labels={labels} />
 
       <section className="overflow-hidden rounded-radius border border-border bg-surface-1">
         <div className="border-b border-border bg-surface-2/50 px-3 py-2">

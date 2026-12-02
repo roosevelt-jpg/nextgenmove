@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui";
+import { AdminMorningBrief } from "@/components/admin/admin-morning-brief";
 import type { AdminDashboardStats } from "@/lib/admin/dashboard";
 import { cn } from "@/lib/utils";
 
@@ -356,6 +357,8 @@ export function AdminDashboardView({
           <p className="max-w-xl text-sm text-text-secondary">{labels.subtitle}</p>
         ) : null}
       </header>
+
+      <AdminMorningBrief labels={labels} />
 
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {heroStats.map((card) =>

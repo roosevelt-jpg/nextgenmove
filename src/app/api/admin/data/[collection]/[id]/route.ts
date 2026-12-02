@@ -13,6 +13,7 @@ import { stripUndefined } from "@/lib/stripUndefined";
 import { sanitizePlainTextFields } from "@/lib/admin/sanitize-plain-text";
 import { normalizeToE164 } from "@/lib/phone/e164";
 import { isFuturePublishAt } from "@/lib/cms/publish-visibility";
+import { recordCmsRevision } from "@/lib/cms/revisions";
 
 const CMS_CONTENT_COLLECTIONS = new Set([
   "cms_pages",
@@ -158,6 +159,31 @@ export async function PATCH(
         snapshot.data(),
         session.uid,
       );
+      const beforeDoc = (snapshot.data() ?? {}) as Record<string, unknown>;
+      const fieldKeys = Object.keys(rest).filter(
+        (key) => !["updatedAt", "updatedBy", "createdAt", "createdBy"].includes(key),
+      );
+      if (
+        fieldKeys.length &&
+        (collection.startsWith("page_") ||
+          collection === "site_settings" ||
+          CMS_CONTENT_COLLECTIONS.has(collection) ||
+          collection === "articles" ||
+          collection === "video_cards" ||
+          collection === "podcast_episodes" ||
+          collection === "public_roles" ||
+          collection === "content_items")
+      ) {
+        await recordCmsRevision({
+          collection,
+          documentId: id,
+          fields: fieldKeys,
+          beforeDoc,
+          afterPatch: rest,
+          actorUid: session.uid,
+          source: "manual",
+        });
+      }
       await ref.update({
         ...stripUndefined(rest),
         updatedAt: FieldValue.serverTimestamp(),

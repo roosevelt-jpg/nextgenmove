@@ -7,6 +7,11 @@ import {
   getStudentSession,
   unauthorizedResponse,
 } from "@/lib/student/session";
+import {
+  buildStudentNextActions,
+  buildStudentProgressSteps,
+} from "@/lib/student/next-actions";
+import { getProgramLevers } from "@/lib/collections/pages";
 
 function weekStart(date: Date): Date {
   const d = new Date(
@@ -31,6 +36,9 @@ export async function GET() {
       purchasesSnapshot,
       stagesSnapshot,
       txSnapshot,
+      evidenceSnapshot,
+      movesSnapshot,
+      levers,
     ] = await Promise.all([
       adminDb
         .collection("matches")
@@ -46,6 +54,18 @@ export async function GET() {
         .collection("credit_transactions")
         .where("studentId", "==", session.studentId)
         .get(),
+      adminDb
+        .collection("evidence_items")
+        .where("studentId", "==", session.studentId)
+        .get()
+        .catch(() => null),
+      adminDb
+        .collection("moves")
+        .where("studentId", "==", session.studentId)
+        .limit(10)
+        .get()
+        .catch(() => null),
+      getProgramLevers().catch(() => null),
     ]);
 
     const stageMap = new Map(
@@ -148,9 +168,66 @@ export async function GET() {
           : 0
         : Math.round(((earned - spent) / spent) * 100);
 
+    const profileCompleteness = calculateProfileCompleteness(session.student);
+    const evidenceDocs = evidenceSnapshot?.docs ?? [];
+    const hasPendingEvidence = evidenceDocs.some(
+      (doc) => String(doc.data().status ?? "") === "pending",
+    );
+    const hasRejectedEvidence = evidenceDocs.some(
+      (doc) => String(doc.data().status ?? "") === "rejected",
+    );
+    const hasVerifiedEvidence = evidenceDocs.some(
+      (doc) => String(doc.data().status ?? "") === "verified",
+    );
+    const moveDocs = movesSnapshot?.docs ?? [];
+    const hasActiveMove = moveDocs.some((doc) => {
+      const status = String(doc.data().status ?? "");
+      return status !== "completed" && status !== "cancelled";
+    });
+    const moveNeedsAction = moveDocs.some((doc) => {
+      const data = doc.data();
+      return (
+        Boolean(data.needsStudentAction) ||
+        String(data.status ?? "") === "awaiting_student"
+      );
+    });
+    const isPlaced = matches.some((match) =>
+      /placed|hired|offer/i.test(String(match.stageName ?? match.stageId ?? "")),
+    );
+    const featuredId =
+      recommendedContent.find((item) => !item.purchased)?.id ??
+      recommendedContent[0]?.id ??
+      null;
+
+    const nextActions = buildStudentNextActions({
+      profileCompleteness,
+      creditBalance: Number(session.student.credits ?? 0),
+      hasCv: Boolean(session.student.cvUrl),
+      hasPendingEvidence,
+      hasRejectedEvidence,
+      hasActiveMove,
+      moveNeedsAction,
+      openApplications: matches.length,
+      recommendedContentId: featuredId,
+    });
+    const progressSteps = buildStudentProgressSteps({
+      profileCompleteness,
+      hasCv: Boolean(session.student.cvUrl),
+      hasVerifiedEvidence,
+      hasActiveMove,
+      isPlaced,
+    });
+
+    const unlockCost =
+      typeof levers?.companyUnlockCredits === "number"
+        ? levers.companyUnlockCredits
+        : typeof levers?.profileUnlockCredits === "number"
+          ? levers.profileUnlockCredits
+          : null;
+
     return NextResponse.json({
       credits: session.student.credits,
-      profileCompleteness: calculateProfileCompleteness(session.student),
+      profileCompleteness,
       matches,
       pipelineStages,
       recommendedContent,
@@ -160,6 +237,9 @@ export async function GET() {
         spent,
       })),
       earnSpendDeltaPct,
+      nextActions,
+      progressSteps,
+      unlockCost,
     });
   } catch (error) {
     console.error("student_dashboard_failed", error);
@@ -175,6 +255,9 @@ export async function GET() {
         spent: 0,
       })),
       earnSpendDeltaPct: 0,
+      nextActions: [],
+      progressSteps: [],
+      unlockCost: null,
       degraded: true,
     });
   }

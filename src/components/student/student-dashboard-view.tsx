@@ -4,11 +4,16 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui";
 import { StudentWalletPanel } from "@/components/student/student-wallet-panel";
+import { StudentNextActionsPanel } from "@/components/student/student-next-actions";
 import { PortalVideosSection } from "@/components/portal/portal-videos-section";
 import { CorridorIntelligenceStrip } from "@/components/public/corridor-intelligence-strip";
 import { StudentTalentStoryOptIn } from "@/components/student/student-talent-story-opt-in";
 import { cn } from "@/lib/utils";
 import { resolveStageColor } from "@/lib/pipeline-colors";
+import type {
+  StudentNextAction,
+  StudentProgressStep,
+} from "@/lib/student/next-actions";
 
 interface PipelineStage {
   id: string;
@@ -130,6 +135,9 @@ export function StudentDashboardView({ labels }: StudentDashboardViewProps) {
   const [redeeming, setRedeeming] = useState(false);
   const [redeemMessage, setRedeemMessage] = useState<string | null>(null);
   const [walletRefreshKey, setWalletRefreshKey] = useState(0);
+  const [nextActions, setNextActions] = useState<StudentNextAction[]>([]);
+  const [progressSteps, setProgressSteps] = useState<StudentProgressStep[]>([]);
+  const [unlockCost, setUnlockCost] = useState<number | null>(null);
 
   const loadDashboard = useCallback(async () => {
     setLoadError(null);
@@ -147,6 +155,9 @@ export function StudentDashboardView({ labels }: StudentDashboardViewProps) {
       creditActivity: CreditWeek[];
       earnSpendDeltaPct: number;
       degraded?: boolean;
+      nextActions?: StudentNextAction[];
+      progressSteps?: StudentProgressStep[];
+      unlockCost?: number | null;
     };
     setCredits(data.credits);
     setProfileCompleteness(data.profileCompleteness);
@@ -156,6 +167,11 @@ export function StudentDashboardView({ labels }: StudentDashboardViewProps) {
     setCreditActivity(data.creditActivity ?? []);
     setEarnSpendDeltaPct(data.earnSpendDeltaPct ?? 0);
     setDegraded(Boolean(data.degraded));
+    setNextActions(data.nextActions ?? []);
+    setProgressSteps(data.progressSteps ?? []);
+    setUnlockCost(
+      typeof data.unlockCost === "number" ? data.unlockCost : null,
+    );
   }, [labels.loadError]);
 
   useEffect(() => {
@@ -314,6 +330,14 @@ export function StudentDashboardView({ labels }: StudentDashboardViewProps) {
           </p>
         ) : null}
       </header>
+
+      <StudentNextActionsPanel
+        labels={labels}
+        actions={nextActions}
+        steps={progressSteps}
+        creditBalance={credits}
+        unlockCost={unlockCost}
+      />
 
       <CorridorIntelligenceStrip
         compact

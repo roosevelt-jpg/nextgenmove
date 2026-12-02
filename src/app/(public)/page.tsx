@@ -8,6 +8,7 @@ import { HomePodcastSection } from "@/components/public/home-podcast-section";
 import { HomeStoriesSection } from "@/components/public/home-stories-section";
 import { HomeTalentStoriesSection } from "@/components/public/home-talent-stories-section";
 import { HomeTestimonialsSection } from "@/components/public/home-testimonials-section";
+import { HomeTrustStrip } from "@/components/public/home-trust-strip";
 import { StatBlocksSection } from "@/components/public/stat-blocks-section";
 import { StepsSection } from "@/components/public/steps-section";
 import { SectionEyebrow } from "@/components/ui";
@@ -25,6 +26,7 @@ import {
 } from "@/lib/public/home-stats";
 import { getCorridorIntelligence } from "@/lib/public/corridor-intelligence";
 import { getBenchTeaser } from "@/lib/public/bench-teaser";
+import { getSiteSettings } from "@/lib/collections/site-settings";
 
 export const revalidate = 30;
 
@@ -37,6 +39,7 @@ export default async function HomePage() {
     talentStories,
     corridorIntel,
     benchTeaser,
+    settings,
   ] = await Promise.all([
     getPageHome(),
     getLiveVideoCards(),
@@ -45,16 +48,52 @@ export default async function HomePage() {
     getPublishedTalentStories(6),
     getCorridorIntelligence(),
     getBenchTeaser(),
+    getSiteSettings(),
   ]);
 
   const storyCards = resolveHomeStoryCards(videoCards);
 
   const metrics = await getPublicHomeMetrics(page.originCities?.length ?? 0);
   const statBlocks = resolveHomeStatBlocks(page.statBlocks, metrics);
+  const trustLabels = settings.pageLabels ?? {};
+  const verifiedStories = testimonials.filter(
+    (item) => item.verifiedPlacement,
+  ).length;
+  const trustItems = [
+    {
+      label:
+        trustLabels.trustPlacedLabel ||
+        page.testimonialsVerifiedLabel ||
+        "Verified placements",
+      value: String(
+        metrics.placedThisYear || verifiedStories || testimonials.length || 0,
+      ),
+    },
+    {
+      label: trustLabels.trustCorridorsLabel || "Active corridors",
+      value: String(
+        metrics.originCities ||
+          page.originCities?.length ||
+          corridorIntel.topCities?.length ||
+          0,
+      ),
+    },
+    {
+      label: trustLabels.trustResponseLabel || "Typical response",
+      value: trustLabels.trustResponseValue || "≤ 24h",
+    },
+  ].filter((item) => item.value && item.value !== "0");
 
   return (
     <div className="overflow-x-hidden">
       <AnimatedGlobeHero content={page} />
+
+      <HomeTrustStrip
+        eyebrow={trustLabels.trustEyebrow || "Trust"}
+        items={trustItems}
+        ctaLabel={trustLabels.trustCtaLabel || "Read stories"}
+        ctaHref={trustLabels.trustCtaHref || "/stories"}
+      />
 
       <section className="page-container pb-2 pt-6">
         <StatBlocksSection statBlocks={statBlocks} valueTone />

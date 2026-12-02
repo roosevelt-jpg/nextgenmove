@@ -2,9 +2,9 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth";
 import {
+  assistantSystemForRole,
   generateGeminiReply,
   generateGeminiReplyWithTools,
-  NGM_ASSISTANT_SYSTEM,
 } from "@/lib/ai/gemini";
 import { buildAssistantContext } from "@/lib/ai/assistant-context";
 import {
@@ -48,11 +48,16 @@ export async function POST(request: Request) {
     }
 
     const system = [
-      NGM_ASSISTANT_SYSTEM,
+      assistantSystemForRole(user.role),
       `Caller role: ${user.role}.`,
       toolsEnabled
         ? "Admin tools are available. Use them for live ops queues; never invent queue counts."
         : "No admin tools. Do not claim access to internal queues.",
+      user.role === "student"
+        ? "Focus on the student's next best action in their portal."
+        : user.role === "company"
+          ? "Focus on hiring workflow: shortlist, unlock, interview, hire."
+          : "",
       context,
       toolContext,
     ]

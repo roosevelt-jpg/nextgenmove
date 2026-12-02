@@ -264,21 +264,34 @@ export function PipelineView({ labels }: PipelineViewProps) {
         id: match.id,
         columnId: match.stageId,
         content: (
-          <div>
+          <div className="space-y-1.5">
             <p className="font-medium text-text-primary">
               {match.student?.displayName ||
                 match.student?.fullName ||
                 match.id}
             </p>
             {match.student?.currentCity ? (
-              <p className="mt-1 text-xs text-text-muted">
+              <p className="text-xs text-text-muted">
                 {match.student.currentCity}
               </p>
             ) : null}
+            <div className="flex flex-wrap gap-2">
+              {match.shortlisted ? (
+                <span className="rounded-full bg-bg-purple px-2 py-0.5 text-[10px] font-medium text-text-label">
+                  {labels.shortlistedLabel || "Shortlisted"}
+                </span>
+              ) : null}
+              <Link
+                href={`/employer/talent-pool/${match.id}`}
+                className="text-[10px] font-medium text-fill-accent hover:underline"
+              >
+                {labels.pipelineOpenNotes || "Notes / message →"}
+              </Link>
+            </div>
           </div>
         ),
       })),
-    [filteredMatches],
+    [filteredMatches, labels.pipelineOpenNotes, labels.shortlistedLabel],
   );
 
   const handleMove = async (itemId: string, toColumnId: string) => {
