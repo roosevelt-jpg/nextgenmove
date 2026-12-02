@@ -16,6 +16,15 @@ interface WorkEntry {
   description: string;
 }
 
+interface StoredFileRef {
+  url: string;
+  path: string;
+  filename: string;
+  size: number | null;
+  mimeType: string;
+  uploadedAt: string | null;
+}
+
 interface StudentProfile {
   id: string;
   fullName: string;
@@ -26,12 +35,14 @@ interface StudentProfile {
   bio: string;
   skills: string[];
   cvUrl: string | null;
+  cvRef?: StoredFileRef | null;
   linkedinUrl: string | null;
   portfolioUrl: string | null;
   githubUrl: string | null;
   availability: string;
   gender: string;
   photoUrl: string | null;
+  photoRef?: StoredFileRef | null;
   workExperienceEntries: WorkEntry[];
 }
 
@@ -108,13 +119,13 @@ export function StudentProfileView({ labels }: StudentProfileViewProps) {
         targetCities: next.targetCities,
         bio: next.bio,
         skills: next.skills,
-        cvUrl: next.cvUrl || null,
+        cvUrl: next.cvRef || next.cvUrl || null,
         linkedinUrl: next.linkedinUrl || null,
         portfolioUrl: next.portfolioUrl || null,
         githubUrl: next.githubUrl || null,
         availability: next.availability,
         gender: next.gender || undefined,
-        photoUrl: next.photoUrl || null,
+        photoUrl: next.photoRef || next.photoUrl || null,
         workExperienceEntries: next.workExperienceEntries
           .filter((e) => e.company.trim() && e.title.trim() && e.from.trim())
           .map((e) => ({
@@ -419,7 +430,18 @@ export function StudentProfileView({ labels }: StudentProfileViewProps) {
           dropzoneContent={labels.cvDropzone || "PDF or Word (.doc, .docx)"}
           progressLabel={labels.uploadProgress || "Uploading…"}
           onUploadComplete={(result: FileUploadMetadata) =>
-            setProfile({ ...profile, cvUrl: result.url })
+            setProfile({
+              ...profile,
+              cvUrl: result.url,
+              cvRef: {
+                url: result.url,
+                path: result.path,
+                filename: result.filename,
+                size: result.size,
+                mimeType: result.mimeType,
+                uploadedAt: new Date().toISOString(),
+              },
+            })
           }
         />
         {profile.cvUrl ? (
@@ -441,7 +463,18 @@ export function StudentProfileView({ labels }: StudentProfileViewProps) {
           dropzoneContent={labels.photoDropzone || "JPG, PNG, or WebP"}
           progressLabel={labels.uploadProgress || "Uploading…"}
           onUploadComplete={(result: FileUploadMetadata) =>
-            setProfile({ ...profile, photoUrl: result.url })
+            setProfile({
+              ...profile,
+              photoUrl: result.url,
+              photoRef: {
+                url: result.url,
+                path: result.path,
+                filename: result.filename,
+                size: result.size,
+                mimeType: result.mimeType,
+                uploadedAt: new Date().toISOString(),
+              },
+            })
           }
         />
         <FormPersistBar

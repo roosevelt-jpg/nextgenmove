@@ -115,6 +115,10 @@ export async function PATCH(request: Request) {
 const requirementSchema = z.object({
   title: z.string().trim().min(1),
   fileUrl: z.string().url(),
+  path: z.string().optional(),
+  filename: z.string().optional(),
+  size: z.number().nullable().optional(),
+  mimeType: z.string().optional(),
 });
 
 export async function POST(request: Request) {
@@ -129,12 +133,16 @@ export async function POST(request: Request) {
 
   try {
     const body = requirementSchema.parse(await request.json());
-    const requirement = {
+    const requirement = stripUndefined({
       id: crypto.randomUUID(),
       title: body.title,
       fileUrl: body.fileUrl,
+      path: body.path || "",
+      filename: body.filename || "",
+      size: body.size ?? null,
+      mimeType: body.mimeType || "",
       uploadedAt: new Date().toISOString(),
-    };
+    });
 
     await adminDb
       .collection("companies")

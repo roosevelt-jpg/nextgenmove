@@ -23,6 +23,7 @@ import {
 import { withRequestLog } from "@/lib/observability/api-handler";
 import { revalidateAdminCollection } from "@/lib/admin/revalidate";
 import type { StorageFileRef } from "@/lib/storage/file-ref";
+import { IMAGE_MIME, isAllowedMime } from "@/lib/storage/upload-mime";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -149,7 +150,7 @@ export async function POST(request: Request) {
       let photo: StorageFileRef | null = null;
       if (isUploadFile(photoEntry)) {
         const contentType = String(photoEntry.type || "");
-        if (!contentType.startsWith("image/")) {
+        if (!isAllowedMime(contentType, IMAGE_MIME)) {
           return NextResponse.json({ error: "invalid_photo_type" }, { status: 400 });
         }
         if (photoEntry.size <= 0 || photoEntry.size > MAX_PHOTO_BYTES) {

@@ -12,7 +12,11 @@ import {
   unauthorizedResponse,
   type StudentDocument,
 } from "@/lib/student/session";
-import { optionalNullableUrl } from "@/lib/validation/fields";
+import {
+  optionalNullableStorageRef,
+  optionalNullableUrl,
+} from "@/lib/validation/fields";
+import { resolveStorageUrl } from "@/lib/storage/file-ref";
 
 export async function GET() {
   const session = await getStudentSession();
@@ -43,13 +47,13 @@ const profileSchema = z.object({
   targetCities: z.array(z.string().trim()).optional(),
   bio: z.string().trim().optional(),
   skills: z.array(z.string().trim()).optional(),
-  cvUrl: optionalNullableUrl,
+  cvUrl: optionalNullableStorageRef,
   linkedinUrl: optionalNullableUrl,
   portfolioUrl: optionalNullableUrl,
   githubUrl: optionalNullableUrl,
   availability: z.string().trim().optional(),
   gender: z.string().trim().max(40).optional(),
-  photoUrl: optionalNullableUrl,
+  photoUrl: optionalNullableStorageRef,
   workExperienceEntries: z.array(workEntrySchema).max(20).optional(),
 });
 
@@ -66,12 +70,12 @@ function mapStudent(id: string, student: Record<string, unknown>): StudentDocume
       (student.workExperienceEntries as StudentDocument["workExperienceEntries"]) ??
       [],
     education: (student.education as StudentDocument["education"]) ?? [],
-    photoUrl: (student.photoUrl as string | null | undefined) ?? null,
+    photoUrl: resolveStorageUrl(student.photoUrl) || null,
     sector: (student.sector as string | undefined) ?? "",
     seniority: (student.seniority as string | undefined) ?? "",
     currentCity: (student.currentCity as string | undefined) ?? "",
     targetCities: (student.targetCities as string[] | undefined) ?? [],
-    cvUrl: (student.cvUrl as string | null | undefined) ?? null,
+    cvUrl: resolveStorageUrl(student.cvUrl) || null,
     linkedinUrl: (student.linkedinUrl as string | null | undefined) ?? null,
     portfolioUrl: (student.portfolioUrl as string | null | undefined) ?? null,
     githubUrl: (student.githubUrl as string | null | undefined) ?? null,
@@ -127,7 +131,12 @@ export async function PATCH(request: Request) {
       uid: session.studentId,
       role: "student",
       displayName: body.fullName,
-      photoUrl: body.photoUrl,
+      photoUrl:
+        typeof body.photoUrl === "string"
+          ? body.photoUrl
+          : body.photoUrl && typeof body.photoUrl === "object"
+            ? body.photoUrl.url
+            : undefined,
     });
 
     const updated = await adminDb.collection("students").doc(session.studentId).get();

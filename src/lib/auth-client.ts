@@ -120,7 +120,10 @@ export async function establishSession(idToken: string): Promise<SessionResponse
       const payload = (await response.json().catch(() => null)) as
         | Record<string, unknown>
         | null;
-      if (payload?.error === "two_factor_required") {
+      if (
+        payload?.error === "two_factor_required" ||
+        payload?.error === "email_verification_required"
+      ) {
         throw new SessionEstablishError(payload);
       }
       throw new Error(String(payload?.error ?? "session_failed"));
@@ -162,6 +165,30 @@ export async function login2faRequest(body: {
     return payload as SessionResponse;
   }
   return { ok: true };
+}
+
+/** Resend / confirm email OTP when login is blocked by email_verification_required. */
+export async function loginEmailVerifyRequest(body: {
+  action: "send_email_otp" | "verify_email_otp";
+  idToken: string;
+  code?: string;
+}): Promise<{ ok: true; alreadyVerified?: boolean }> {
+  const response = await fetch("/api/auth/verify-email-login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const payload = (await response.json().catch(() => null)) as
+    | { error?: string; ok?: boolean; alreadyVerified?: boolean }
+    | null;
+
+  if (!response.ok) {
+    throw new Error(payload?.error ?? "email_otp_send_failed");
+  }
+  return {
+    ok: true,
+    alreadyVerified: Boolean(payload?.alreadyVerified),
+  };
 }
 
 export async function clearSession(): Promise<void> {

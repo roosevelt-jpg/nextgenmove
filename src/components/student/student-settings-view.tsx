@@ -1,13 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import {
-  EmailAuthProvider,
-  reauthenticateWithCredential,
-  updatePassword,
-} from "firebase/auth";
 import { Button, Input } from "@/components/ui";
-import { auth } from "@/lib/firebase-client";
 import { clearSession } from "@/lib/auth-client";
 import { StripePaymentElementPanel } from "@/components/student/stripe-payment-element-panel";
 
@@ -21,8 +15,6 @@ export function StudentSettingsView({
   notificationKeys,
 }: StudentSettingsViewProps) {
   const [email, setEmail] = useState("");
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
   const [notificationPreferences, setNotificationPreferences] = useState<
     Record<string, boolean>
   >({});
@@ -138,28 +130,6 @@ export function StudentSettingsView({
   const saveNotifications = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     await persistNotifications(notificationPreferences);
-  };
-
-  const changePassword = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setErrorCode(null);
-
-    const user = auth.currentUser;
-    if (!user || !email) {
-      setErrorCode("auth_required");
-      return;
-    }
-
-    try {
-      const credential = EmailAuthProvider.credential(email, currentPassword);
-      await reauthenticateWithCredential(user, credential);
-      await updatePassword(user, newPassword);
-      setCurrentPassword("");
-      setNewPassword("");
-      setStatusMessage(labels.passwordChanged ?? "");
-    } catch {
-      setErrorCode("password_change_failed");
-    }
   };
 
   const deactivateAccount = async () => {
@@ -402,41 +372,6 @@ export function StudentSettingsView({
           ) : null}
         </section>
       ) : null}
-
-      <form className="space-y-4" onSubmit={changePassword}>
-        {labels.passwordTitle ? (
-          <h2 className="font-serif text-xl text-text-primary">{labels.passwordTitle}</h2>
-        ) : null}
-        <Input
-          id="settings-current-password"
-          type="password"
-          required
-          autoComplete="current-password"
-          aria-label={labels.currentPassword || "Current password"}
-          label={labels.currentPassword || "Current password"}
-          value={currentPassword}
-          onChange={(event) => setCurrentPassword(event.target.value)}
-        />
-        <Input
-          id="settings-new-password"
-          type="password"
-          required
-          minLength={8}
-          autoComplete="new-password"
-          aria-label={labels.newPassword || "New password"}
-          label={labels.newPassword || "New password"}
-          value={newPassword}
-          onChange={(event) => setNewPassword(event.target.value)}
-        />
-        {errorCode ? (
-          <p className="text-sm text-text-warning" role="alert">
-            {labels[errorCode] ?? errorCode}
-          </p>
-        ) : null}
-        <Button type="submit">
-          {labels.changePassword || "Change password"}
-        </Button>
-      </form>
 
       {notificationKeys.length ? (
         <form className="space-y-4" onSubmit={saveNotifications}>

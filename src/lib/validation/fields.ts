@@ -8,6 +8,47 @@ export const optionalNullableUrl = z.preprocess((value) => {
   return value;
 }, z.string().url().nullable().optional());
 
+/**
+ * Accepts legacy URL strings or canonical StorageFileRef objects.
+ * Empty → null; undefined omitted.
+ */
+export const optionalNullableStorageRef = z.preprocess((value) => {
+  if (value === undefined) return undefined;
+  if (value === null || value === "") return null;
+  if (typeof value === "string") {
+    const url = value.trim();
+    return url ? url : null;
+  }
+  if (typeof value === "object" && value !== null) {
+    const obj = value as Record<string, unknown>;
+    const url = typeof obj.url === "string" ? obj.url.trim() : "";
+    if (!url) return null;
+    return {
+      url,
+      path: typeof obj.path === "string" ? obj.path : "",
+      filename: typeof obj.filename === "string" ? obj.filename : "",
+      size: typeof obj.size === "number" ? obj.size : null,
+      mimeType: typeof obj.mimeType === "string" ? obj.mimeType : "",
+      uploadedAt:
+        typeof obj.uploadedAt === "string" ? obj.uploadedAt : new Date().toISOString(),
+    };
+  }
+  return null;
+}, z
+  .union([
+    z.string().url(),
+    z.object({
+      url: z.string().url(),
+      path: z.string(),
+      filename: z.string(),
+      size: z.number().nullable(),
+      mimeType: z.string(),
+      uploadedAt: z.string().nullable(),
+    }),
+  ])
+  .nullable()
+  .optional());
+
 /** Coerce numbers; blank/null/NaN → 0 so number inputs never fail PATCH. */
 export const finiteNumber = z.preprocess((value) => {
   if (value === null || value === undefined || value === "") return 0;

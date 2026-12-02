@@ -221,6 +221,12 @@ service firebase.storage {
       allow read: if true;
     }
 
+    // Site branding (logo/favicon) — Admin SDK primary; rules cover SDK fallback.
+    match /site-branding/{allPaths=**} {
+      allow write: if isValidUpload() && isImageUpload() && isAdmin();
+      allow read: if true;
+    }
+
     // ── Job descriptions / inbound form uploads ───────────────────────────
 
     match /job-descriptions/{allPaths=**} {

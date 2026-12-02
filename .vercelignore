@@ -1,0 +1,9 @@
+﻿nextgenmove.zip
+_src
+*.zip
+.git
+agent-transcripts
+NextGenMove_*.html
+NextGenMove_*.md
+NextGenMove_*.zip
+gaps.zip

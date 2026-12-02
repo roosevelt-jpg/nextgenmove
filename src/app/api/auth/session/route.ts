@@ -216,7 +216,34 @@ export async function POST(request: Request) {
         }
         if (profileComplete) {
           return NextResponse.json(
-            { error: "email_verification_required" },
+            {
+              error: "email_verification_required",
+              email: decoded.email ?? null,
+              methods: { email: true, phone: false },
+            },
+            { status: 403 },
+          );
+        }
+      }
+
+      // Admin login requires email/SMS 2FA (pass lasts a few minutes).
+      if (user.role === "admin") {
+        const { hasValidLogin2faPass, resolveAdminPhone } = await import(
+          "@/lib/auth/login-2fa"
+        );
+        const passed = await hasValidLogin2faPass(user.uid);
+        if (!passed) {
+          const phone = await resolveAdminPhone(user.uid);
+          const phoneHint = phone
+            ? `${phone.slice(0, 4)}…${phone.slice(-3)}`
+            : null;
+          return NextResponse.json(
+            {
+              error: "two_factor_required",
+              methods: { email: true, phone: Boolean(phone) },
+              phone,
+              phoneHint,
+            },
             { status: 403 },
           );
         }

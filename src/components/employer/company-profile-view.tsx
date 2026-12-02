@@ -115,6 +115,10 @@ export function CompanyProfileView({ labels }: CompanyProfileViewProps) {
       body: JSON.stringify({
         title: requirementTitle.trim(),
         fileUrl: upload.url,
+        path: upload.path,
+        filename: upload.filename,
+        size: upload.size,
+        mimeType: upload.mimeType,
       }),
     });
 

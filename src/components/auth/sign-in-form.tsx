@@ -8,6 +8,7 @@ import { Button, Input } from "@/components/ui";
 import {
   establishSession,
   login2faRequest,
+  loginEmailVerifyRequest,
   SessionEstablishError,
   signInWithEmail,
   signInWithGoogle,
@@ -49,6 +50,7 @@ export function SignInForm({
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [twoFa, setTwoFa] = useState<TwoFaState | null>(null);
+  const [emailVerifyPending, setEmailVerifyPending] = useState(false);
   const [twoFaMethod, setTwoFaMethod] = useState<TwoFaMethod>("email");
   const [otpCode, setOtpCode] = useState("");
   const [otpSent, setOtpSent] = useState(false);
@@ -99,6 +101,34 @@ export function SignInForm({
       redirectAfterSession(session.role);
     } catch (error) {
       if (error instanceof SessionEstablishError) {
+        const expectedUid = auth.currentUser?.uid ?? "";
+        setOtpCode("");
+        setOtpSent(false);
+        setPhoneConfirmation(null);
+        setErrorCode(null);
+
+        if (error.payload.error === "email_verification_required") {
+          setEmailVerifyPending(true);
+          setTwoFa(null);
+          // Auto-send verification code so the user can finish login.
+          void (async () => {
+            try {
+              await loginEmailVerifyRequest({
+                action: "send_email_otp",
+                idToken,
+              });
+              setOtpSent(true);
+            } catch (sendError) {
+              setErrorCode(
+                sendError instanceof Error
+                  ? sendError.message
+                  : "email_otp_send_failed",
+              );
+            }
+          })();
+          return;
+        }
+
         const methods = (error.payload.methods ?? {
           email: true,
           phone: false,
@@ -109,7 +139,7 @@ export function SignInForm({
           typeof error.payload.phoneHint === "string"
             ? error.payload.phoneHint
             : null;
-        const expectedUid = auth.currentUser?.uid ?? "";
+        setEmailVerifyPending(false);
         setTwoFa({
           methods,
           phone,
@@ -117,10 +147,6 @@ export function SignInForm({
           expectedUid,
         });
         setTwoFaMethod(methods.email ? "email" : "phone");
-        setOtpCode("");
-        setOtpSent(false);
-        setPhoneConfirmation(null);
-        setErrorCode(null);
         return;
       }
       throw error;
@@ -234,12 +260,38 @@ export function SignInForm({
     setErrorCode(null);
     try {
       const idToken = await currentIdToken();
-      await login2faRequest({ action: "send_email_otp", idToken });
+      if (emailVerifyPending) {
+        await loginEmailVerifyRequest({ action: "send_email_otp", idToken });
+      } else {
+        await login2faRequest({ action: "send_email_otp", idToken });
+      }
       setOtpSent(true);
     } catch (error) {
       setErrorCode(
         error instanceof Error ? error.message : "email_otp_send_failed",
       );
+    } finally {
+      setTwoFaBusy(false);
+    }
+  };
+
+  const verifyLoginEmail = async () => {
+    setTwoFaBusy(true);
+    setErrorCode(null);
+    try {
+      const idToken = await currentIdToken();
+      await loginEmailVerifyRequest({
+        action: "verify_email_otp",
+        idToken,
+        code: otpCode.trim(),
+      });
+      // Force-refresh so email_verified claim is on the token.
+      const refreshed = await auth.currentUser?.getIdToken(true);
+      if (!refreshed) throw new Error("session_failed");
+      setEmailVerifyPending(false);
+      await finishLogin(refreshed);
+    } catch (error) {
+      setErrorCode(error instanceof Error ? error.message : "otp_invalid");
     } finally {
       setTwoFaBusy(false);
     }
@@ -321,6 +373,7 @@ export function SignInForm({
   const cancelTwoFa = () => {
     clearRecaptcha();
     setTwoFa(null);
+    setEmailVerifyPending(false);
     setOtpCode("");
     setOtpSent(false);
     setPhoneConfirmation(null);
@@ -350,6 +403,70 @@ export function SignInForm({
       code
     );
   };
+
+  if (emailVerifyPending) {
+    return (
+      <div className="flex w-full max-w-[22.5rem] flex-col gap-4">
+        <header className="space-y-1.5">
+          <p className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-text-label">
+            {labels.verifyEmailHeading ?? "Email verification"}
+          </p>
+          <h1 className="font-serif text-[clamp(1.5rem,3vw,1.85rem)] font-semibold leading-tight text-text-primary">
+            {labels.email_verification_required ??
+              "Verify your email before signing in."}
+          </h1>
+          <p className="text-sm text-text-secondary">
+            {labels.verifySubtitle ??
+              "We sent a code to your email. Enter it to unlock your account."}
+          </p>
+        </header>
+
+        <Input
+          id="sign-in-email-verify-code"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          label={labels.emailOtpLabel ?? "Email code"}
+          value={otpCode}
+          onChange={(event) => setOtpCode(event.target.value)}
+        />
+
+        {errorCode ? (
+          <p className="text-sm text-text-warning" role="alert">
+            {resolveError(errorCode)}
+          </p>
+        ) : null}
+
+        <div className="flex flex-col gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={twoFaBusy}
+            className="h-11 w-full"
+            onClick={() => void sendEmailOtp()}
+          >
+            {otpSent
+              ? (labels.twoFaResend ?? "Resend code")
+              : (labels.twoFaSend ?? "Send code")}
+          </Button>
+          <Button
+            type="button"
+            disabled={twoFaBusy || otpCode.trim().length < 4}
+            className="h-11 w-full"
+            onClick={() => void verifyLoginEmail()}
+          >
+            {labels.twoFaVerify ?? "Verify & continue"}
+          </Button>
+          <button
+            type="button"
+            className="text-sm text-text-secondary underline-offset-2 hover:underline"
+            onClick={cancelTwoFa}
+          >
+            {labels.backLabel ?? "Back"}
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (twoFa) {
     const canEmail = twoFa.methods.email;
