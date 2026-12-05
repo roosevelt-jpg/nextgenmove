@@ -15,7 +15,7 @@
     "verify:rbac": "tsx scripts/verify-rbac.ts"
   },
   "dependencies": {
-    "@hookform/resolvers": "^5.4.0",
+    "@hookform/resolvers": "^7.0.10",
     "@sendgrid/mail": "^8.1.6",
     "@stripe/react-stripe-js": "^6.8.0",
     "@stripe/stripe-js": "^9.12.0",
